@@ -38,5 +38,6 @@ open-source values, not the protocol.
 | [pyn-web](https://github.com/avalon-initiative/pyn-web) | Web UI for pyn: browse repositories, files and exclusive locks. |
 | [pyn-common-ui](https://github.com/avalon-initiative/pyn-common-ui) | The shared Vue 3 component library the pyn web app is built on. |
 | [pyn-extensions](https://github.com/avalon-initiative/pyn-extensions) | Editor, engine and content-tool integrations for pyn (VS Code, Godot, Unreal, Unity, Blender), each released on its own cycle. |
+| [pyn-docs](https://github.com/avalon-initiative/pyn-docs) | The pyn documentation site: guides, concepts and references, built from each pyn repository's docs and versioned per product. |
 
 Questions and ideas are welcome in the [community Discord](https://discord.gg/FFDsFw9F4g).
