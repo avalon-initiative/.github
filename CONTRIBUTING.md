@@ -71,6 +71,11 @@ developers, and (for `[security]`/`[noissue]`) Dependabot.
 - `[RELEASE] - vX.Y.Z[-title]` — a release PR made by a repository's release
   script (the version bump). The version part is required and checked.
 
+### Signed Commits
+
+Sign your commits. Repositories can require verified signatures on `main`;
+see [GitHub's guide to signing commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits).
+
 ### Pull Request Titles
 
 **Title format:** `[#<issue>] - <short description>`
@@ -119,6 +124,14 @@ addition:
 - When filing a work-item ticket, give real checkable acceptance criteria —
   what needs to be built, why, and how to tell it's done. A title plus a
   one-line pointer elsewhere isn't enough.
+
+## Licensing Of Contributions
+
+Unless you explicitly state otherwise, any contribution you intentionally
+submit to a repository is licensed under that repository's license, without
+additional terms or conditions. You confirm that you have the right to submit
+it, including any permission needed from an employer. You keep the copyright
+in your contribution.
 
 ## Development Interface
 
