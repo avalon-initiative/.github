@@ -71,6 +71,11 @@ developers, and (for `[security]`/`[noissue]`) Dependabot.
 - `[RELEASE] - vX.Y.Z[-title]` — a release PR made by a repository's release
   script (the version bump). The version part is required and checked.
 
+### Signed Commits
+
+Sign your commits. Repositories can require verified signatures on `main`;
+see [GitHub's guide to signing commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits).
+
 ### Pull Request Titles
 
 **Title format:** `[#<issue>] - <short description>`
@@ -120,6 +125,14 @@ addition:
   what needs to be built, why, and how to tell it's done. A title plus a
   one-line pointer elsewhere isn't enough.
 
+## Licensing Of Contributions
+
+Unless you explicitly state otherwise, any contribution you intentionally
+submit to a repository is licensed under that repository's license, without
+additional terms or conditions. You confirm that you have the right to submit
+it, including any permission needed from an employer. You keep the copyright
+in your contribution.
+
 ## Development Interface
 
 Each repository documents its own install/build/test/lint commands in its
@@ -127,11 +140,13 @@ README or its own `CONTRIBUTING.md`.
 
 ## Where To Contribute
 
-Architecture docs and architectural decisions live in
-[`avalon-docs`](https://github.com/avalon-initiative/avalon-docs); protocol
-implementation issues live in
-[`avalon-protocol`](https://github.com/avalon-initiative/avalon-protocol). Org-wide
-discussion happens in the [organization Discussions](https://github.com/orgs/avalon-initiative/discussions).
+Open issues in the repository the work belongs to; its README says what it
+owns and where its documentation lives. Each project keeps its own
+architecture notes and decisions: for Avalon, start at
+[`avalon-docs`](https://github.com/avalon-initiative/avalon-docs); for PYN,
+start at [`pyn`](https://github.com/avalon-initiative/pyn) and its `docs/`.
+Org-wide discussion happens in the
+[organization Discussions](https://github.com/orgs/avalon-initiative/discussions).
 
 ## Code Of Conduct
 
