@@ -127,11 +127,13 @@ README or its own `CONTRIBUTING.md`.
 
 ## Where To Contribute
 
-Architecture docs and architectural decisions live in
-[`avalon-docs`](https://github.com/avalon-initiative/avalon-docs); protocol
-implementation issues live in
-[`avalon-protocol`](https://github.com/avalon-initiative/avalon-protocol). Org-wide
-discussion happens in the [organization Discussions](https://github.com/orgs/avalon-initiative/discussions).
+Open issues in the repository the work belongs to; its README says what it
+owns and where its documentation lives. Each project keeps its own
+architecture notes and decisions: for Avalon, start at
+[`avalon-docs`](https://github.com/avalon-initiative/avalon-docs); for PYN,
+start at [`pyn`](https://github.com/avalon-initiative/pyn) and its `docs/`.
+Org-wide discussion happens in the
+[organization Discussions](https://github.com/orgs/avalon-initiative/discussions).
 
 ## Code Of Conduct
 
