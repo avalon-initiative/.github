@@ -6,7 +6,8 @@ Use GitHub Issues. Search existing issues first to avoid duplicates.
 
 ## Questions and general help
 
-Use the [organization Discussions](https://github.com/orgs/avalon-initiative/discussions) for usage questions and general chat.
+Use the [organization Discussions](https://github.com/orgs/avalon-initiative/discussions) for usage questions, ideas and anything
+worth finding again, and [Discord](https://discord.gg/FFDsFw9F4g) for quick, informal chat.
 
 ## Contributing
 
