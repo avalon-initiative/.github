@@ -15,6 +15,26 @@ just seems off, raise it first — an issue or an org Discussion — before work
 around it. Same goes for friction in the tools, the codebase, or the workflow
 generally: surfacing it is always welcome.
 
+## Where To Talk
+
+- [Issues](https://docs.github.com/en/issues) in each repository: bugs, features and the work itself.
+- [Discussions](https://github.com/orgs/avalon-initiative/discussions): questions, ideas and design talk worth keeping.
+- [Discord](https://discord.gg/FFDsFw9F4g): quick, informal chat. Nothing said there counts as decided; move anything worth
+  keeping into a Discussion or an Issue.
+
+## Your First Contribution
+
+1. Pick an issue. For PYN, the [contributor board](https://github.com/orgs/avalon-initiative/projects/4) lists open work and
+   [good first issues](https://github.com/orgs/avalon-initiative/projects/4/views/1).
+2. Comment `/claim` on it.
+3. For anything larger than a bug fix or a small, clearly described ticket, comment with your approach and wait for a reply
+   before writing code, so you don't build something that won't be merged.
+4. Fork the repository, make a branch named `<issue#>-short-description` off `main`, and commit your work there.
+5. Open a pull request against `main`, titled `[#<issue>] - <short description>`, with `Closes #<issue>` in the description.
+   Checks on a first pull request start once a maintainer approves the run.
+
+Release notes name the outside authors of the changes in a release.
+
 ## Branching
 
 - `main` — integration branch
@@ -75,6 +95,7 @@ developers, and (for `[security]`/`[noissue]`) Dependabot.
 
 Sign your commits. Repositories can require verified signatures on `main`;
 see [GitHub's guide to signing commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits).
+If you can't get signing to work, say so on the pull request and a maintainer will help.
 
 ### Pull Request Titles
 
