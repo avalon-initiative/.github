@@ -93,9 +93,24 @@ developers, and (for `[security]`/`[noissue]`) Dependabot.
 
 ### Signed Commits
 
-Sign your commits. Repositories can require verified signatures on `main`;
-see [GitHub's guide to signing commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits).
-If you can't get signing to work, say so on the pull request and a maintainer will help.
+Please sign your commits if you can. It is not required, and an unsigned pull request is reviewed and merged like
+any other.
+
+It is worth doing because git lets anyone commit under any name and email address, yours included. A signature shows
+that a commit really came from you: GitHub marks it **Verified**, and a commit that only borrows your name stands out.
+It also helps the people who use the project check where its code comes from.
+
+If you already push over SSH, the same key can sign:
+
+```sh
+git config --global gpg.format ssh
+git config --global user.signingkey ~/.ssh/id_ed25519.pub
+git config --global commit.gpgsign true
+```
+
+Then add that key to your GitHub account once more, as a **signing key**. See
+[GitHub's guide to signing commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits)
+for GPG and other options. If you get stuck, say so on the pull request and a maintainer will help.
 
 ### Pull Request Titles
 
