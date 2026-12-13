@@ -23,7 +23,7 @@ of it. The defaults below apply to all of them.
     when it is not set).
   - `announce-release.yml` — posts a published release to the Discord releases channel. Called as the last job of a
     release workflow, in public repos only (needs the repository secret `DISCORD_RELEASE_WEBHOOK`; skips with a notice
-    when it is not set).
+    when it is not set). The repository variable `DISCORD_RELEASE_ROLE` names a role ID to mention.
   - `dependabot-security-title.yml` — retitles security-driven Dependabot PRs.
   - `stale.yml` — marks inactive issues/PRs `stale` and closes them after a
     grace period, exempting `status: blocked` and `decision`.
