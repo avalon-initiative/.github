@@ -1,0 +1,23 @@
+# Add as the last job of a public repo's release workflow. A separate workflow on `release: published` would not run:
+# GitHub starts none for a release made with GITHUB_TOKEN. Needs the repository secret DISCORD_RELEASE_WEBHOOK.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "build and create the GitHub release here"
+
+  announce:
+    needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    permissions: {}
+    uses: avalon-initiative/.github/.github/workflows/announce-release.yml@main
+    with:
+      product: Example
+    secrets:
+      webhook: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}

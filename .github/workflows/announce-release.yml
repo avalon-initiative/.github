@@ -1,0 +1,50 @@
+name: Announce Release (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      product:
+        description: The name people know it by, e.g. "PYN for VS Code".
+        required: true
+        type: string
+      tag-prefix:
+        description: What comes before the version in the tag.
+        default: v
+        type: string
+    secrets:
+      webhook:
+        description: Discord webhook URL of the releases channel.
+        required: false
+
+permissions: {}
+
+jobs:
+  discord:
+    # Private repositories are never announced, whatever the caller does.
+    if: ${{ !github.event.repository.private && github.ref_type == 'tag' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # A failed announcement is a warning: the release itself is already out.
+      - name: Post to Discord
+        env:
+          WEBHOOK: ${{ secrets.webhook }}
+          PRODUCT: ${{ inputs.product }}
+          TAG_PREFIX: ${{ inputs.tag-prefix }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "::notice::DISCORD_RELEASE_WEBHOOK is not set; nothing announced."
+            exit 0
+          fi
+          jq -n --arg product "$PRODUCT" --arg version "${GITHUB_REF_NAME#"$TAG_PREFIX"}" --arg tag "$GITHUB_REF_NAME" \
+            --arg repo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" '{
+              allowed_mentions: {parse: []},
+              embeds: [{
+                title: "\($product) \($version) is out",
+                url: "\($repo)/releases/tag/\($tag | @uri)",
+                description: "Go check out what is new on the [releases page](\($repo)/releases/tag/\($tag | @uri)).",
+                color: 5227511
+              }]
+            }' > message.json
+          curl -sS --fail --retry 3 --max-time 20 -H 'Content-Type: application/json' -d @message.json "$WEBHOOK" \
+            || echo "::warning::The release was not announced on Discord."

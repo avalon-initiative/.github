@@ -21,6 +21,9 @@ of it. The defaults below apply to all of them.
   - `add-to-project.yml` — adds newly opened issues to the organization roadmap
     project (needs the organization secret `PROJECT_TOKEN`; skips with a notice
     when it is not set).
+  - `announce-release.yml` — posts a published release to the Discord releases channel. Called as the last job of a
+    release workflow, in public repos only (needs the repository secret `DISCORD_RELEASE_WEBHOOK`; skips with a notice
+    when it is not set).
   - `dependabot-security-title.yml` — retitles security-driven Dependabot PRs.
   - `stale.yml` — marks inactive issues/PRs `stale` and closes them after a
     grace period, exempting `status: blocked` and `decision`.
@@ -38,6 +41,7 @@ of it. The defaults below apply to all of them.
    The `add-to-project.yml` caller needs the organization secret `PROJECT_TOKEN`
    (the project allows only one native auto-add workflow, which is set to
    `avalon-protocol`).
+   Copy the `announce` job of `announce-release.yml` into the repo's release workflow, not the file itself.
 2. Add the per-repo files GitHub does not inherit: `LICENSE` (Apache-2.0),
    `.github/CODEOWNERS`, `.github/dependabot.yml`.
 3. Override an inherited community file only when the repo genuinely needs its
