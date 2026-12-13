@@ -15,7 +15,8 @@ jobs:
   announce:
     needs: release
     if: ${{ !cancelled() && needs.release.result == 'success' }}
-    permissions: {}
+    permissions:
+      contents: read
     uses: avalon-initiative/.github/.github/workflows/announce-release.yml@main
     with:
       product: Example
