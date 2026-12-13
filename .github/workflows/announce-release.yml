@@ -40,10 +40,12 @@ jobs:
             --arg repo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" '{
               allowed_mentions: {parse: []},
               embeds: [{
-                title: "\($product) \($version) is out",
+                title: "\($product) \($version)",
                 url: "\($repo)/releases/tag/\($tag | @uri)",
-                description: "Go check out what is new on the [releases page](\($repo)/releases/tag/\($tag | @uri)).",
-                color: 5227511
+                description: "A new version is now available.\n\n[Release notes and downloads](\($repo)/releases/tag/\($tag | @uri))",
+                color: 5227511,
+                footer: {text: "Avalon Initiative"},
+                timestamp: (now | todate)
               }]
             }' > message.json
           curl -sS --fail --retry 3 --max-time 20 -H 'Content-Type: application/json' -d @message.json "$WEBHOOK" \
