@@ -39,14 +39,15 @@ jobs:
             echo "::notice::DISCORD_RELEASE_WEBHOOK is not set; nothing announced."
             exit 0
           fi
-          notes=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json body --jq .body) || notes=
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md || : > notes.md
           # The summary is what stands above the first heading of the release notes: its opening paragraphs when it starts
-          # with text, otherwise its first three points. The bare link makes Discord add a preview card.
+          # with text, otherwise its first three points. Labelled lines
+          # ("**Name:** ...") are left out. The bare link makes Discord add a preview card.
           jq -n --arg product "$PRODUCT" --arg version "${GITHUB_REF_NAME#"$TAG_PREFIX"}" --arg tag "$GITHUB_REF_NAME" \
-            --arg repo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --arg notes "$notes" '
+            --arg repo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --rawfile notes notes.md '
               def cut($n): if length > $n then .[:$n] | sub("\\s+\\S*$"; "") + "…" else . end;
-              ($notes | gsub("\r"; "") | split("\n")) as $all
-              | ($all[:([$all | to_entries[] | select(.value | test("^#")) | .key] | first // ($all | length))]) as $top
+              ($notes | gsub("\r"; "") | split("\n") | map(select(test("^\\*\\*[^*]+:\\*\\*") | not))) as $all
+              | ($all[:([$all | to_entries[] | select(.value | test("^#{1,6}\\s")) | .key] | first // ($all | length))]) as $top
               | ([$top | to_entries[] | select(.value | test("^[-*] ")) | .key] | first // ($top | length)) as $list
               | ($top[:$list] | join("\n") | gsub("^\\s+|\\s+$"; "")) as $intro
               | (reduce $top[$list:][] as $l ([]; if $l | test("^[-*] ") then . + [$l[2:]]
@@ -56,6 +57,6 @@ jobs:
                    ([$points[:3][] | "- " + cut(220)] + (if ($points | length) > 3 then ["- …and more"] else [] end)) | join("\n")
                  else "A new version is now available." end) as $summary
               | {allowed_mentions: {parse: []},
-                 content: "## \($product) \($version) 🚀\n\n\($summary)\n\n\($repo)/releases/tag/\($tag | @uri)"}' > message.json
+                 content: "## \($product) \($version) 🚀\n\n\($summary)\n\n\($repo)/releases/tag/\($tag | @uri)"}' > message.json || { echo "::warning::The announcement could not be written."; exit 0; }
           curl -sS --fail --retry 3 --max-time 20 -H 'Content-Type: application/json' -d @message.json "$WEBHOOK" \
             || echo "::warning::The release was not announced on Discord."
