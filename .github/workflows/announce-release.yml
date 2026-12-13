@@ -24,6 +24,8 @@ jobs:
     if: ${{ !github.event.repository.private && github.ref_type == 'tag' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
     steps:
       # A failed announcement is a warning: the release itself is already out.
       - name: Post to Discord
@@ -31,22 +33,29 @@ jobs:
           WEBHOOK: ${{ secrets.webhook }}
           PRODUCT: ${{ inputs.product }}
           TAG_PREFIX: ${{ inputs.tag-prefix }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$WEBHOOK" ]; then
             echo "::notice::DISCORD_RELEASE_WEBHOOK is not set; nothing announced."
             exit 0
           fi
+          notes=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json body --jq .body) || notes=
+          # The summary is what stands above the first heading of the release notes: its opening paragraphs when it starts
+          # with text, otherwise its first three points. The bare link makes Discord add a preview card.
           jq -n --arg product "$PRODUCT" --arg version "${GITHUB_REF_NAME#"$TAG_PREFIX"}" --arg tag "$GITHUB_REF_NAME" \
-            --arg repo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" '{
-              allowed_mentions: {parse: []},
-              embeds: [{
-                title: "\($product) \($version)",
-                url: "\($repo)/releases/tag/\($tag | @uri)",
-                description: "A new version is now available.\n\n[Release notes and downloads](\($repo)/releases/tag/\($tag | @uri))",
-                color: 5227511,
-                footer: {text: "Avalon Initiative"},
-                timestamp: (now | todate)
-              }]
-            }' > message.json
+            --arg repo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --arg notes "$notes" '
+              def cut($n): if length > $n then .[:$n] | sub("\\s+\\S*$"; "") + "…" else . end;
+              ($notes | gsub("\r"; "") | split("\n")) as $all
+              | ($all[:([$all | to_entries[] | select(.value | test("^#")) | .key] | first // ($all | length))]) as $top
+              | ([$top | to_entries[] | select(.value | test("^[-*] ")) | .key] | first // ($top | length)) as $list
+              | ($top[:$list] | join("\n") | gsub("^\\s+|\\s+$"; "")) as $intro
+              | (reduce $top[$list:][] as $l ([]; if $l | test("^[-*] ") then . + [$l[2:]]
+                   elif $l | test("^\\s+\\S") then .[-1] += " " + ($l | sub("^\\s+"; "")) else . end)) as $points
+              | (if $intro != "" then $intro | cut(900)
+                 elif $points != [] then
+                   ([$points[:3][] | "- " + cut(220)] + (if ($points | length) > 3 then ["- …and more"] else [] end)) | join("\n")
+                 else "A new version is now available." end) as $summary
+              | {allowed_mentions: {parse: []},
+                 content: "## \($product) \($version) 🚀\n\n\($summary)\n\n\($repo)/releases/tag/\($tag | @uri)"}' > message.json
           curl -sS --fail --retry 3 --max-time 20 -H 'Content-Type: application/json' -d @message.json "$WEBHOOK" \
             || echo "::warning::The release was not announced on Discord."
