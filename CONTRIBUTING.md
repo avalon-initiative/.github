@@ -50,6 +50,10 @@ Release notes name the outside authors of the changes in a release.
 Open work lives in GitHub Issues. Completed history is in git; don't
 maintain a separate backlog file in the repo.
 
+For PYN, [How work is planned](https://github.com/avalon-initiative/pyn/blob/main/docs/planning.md) explains how epics,
+issues and milestones fit together, and the [roadmap](https://github.com/orgs/avalon-initiative/projects/4/views/7) shows the
+larger themes.
+
 ### Claiming An Issue
 
 Before starting work, comment `/claim` on the issue — a bot assigns it to
