@@ -1,10 +1,9 @@
 # Avalon Initiative
 
 The Avalon Initiative is a home for open-source software: we build useful,
-well-made tools and publish them for everyone. Our main priority right now is
-**PYN**, and it is where development time goes.
+well-made tools and publish them for everyone. Each project stands on its own.
 
-## PYN: our main priority
+## PYN
 
 **Version control, evolved.** PYN works like git day to day, and adds locks for
 the files git cannot merge: art, scenes, models, binaries. Share what can be
@@ -27,11 +26,6 @@ Start with the [documentation](https://docs.pynlab.cloud) or the
 | [pyn-docs](https://github.com/avalon-initiative/pyn-docs) | The PYN documentation site: guides, concepts and references, built from each PYN repository's docs and versioned per product. |
 
 ## Avalon Protocol
-
-> [!NOTE]
-> The initiative has one developer, who cannot build PYN and Avalon Protocol at
-> the same time. Avalon is on hold while PYN comes first. Its code stays open
-> and available here.
 
 The internet was built to connect people, and has since split into walled
 gardens: a separate login, friends list, and history for every app and game.
