@@ -14,7 +14,7 @@ const submitted = script.match(/const SUBMITTED = \{\s*name: '([^']+)'/)[1];
 const sensitive = 'sensitive change';
 const fail = (status) => Object.assign(new Error(`HTTP ${status}`), { status });
 
-async function triage({ event = 'pull_request_target', action = 'opened', issues = {}, pr = {}, files = [], linked = [], changes, comment }) {
+async function triage({ event = 'pull_request_target', action = 'opened', issues = {}, pr = {}, files = [], linked = [], changes, comment, comments = [] }) {
   const store = new Map(
     Object.entries(issues).map(([key, i]) => [key, { user: person('stranger'), labels: [], removed: [], ...i }])
   );
@@ -57,6 +57,7 @@ async function triage({ event = 'pull_request_target', action = 'opened', issues
           const item = find(repo, issue_number);
           item.labels = [...new Set([...item.labels, ...labels])];
         },
+        listComments: async () => ({ data: comments }),
         createComment: async ({ body }) => {
           replies.push(body);
         },
@@ -146,20 +147,23 @@ test('only a contributor gets sensitive change', async () => {
 });
 
 test('claiming an unaccepted feature request asks the claimer to wait', async () => {
-  const replies = async (issue, body = '/claim') => {
-    const comment = { body, user: person('newcomer') };
+  const replies = async (issue, body = '/claim', who = 'stranger', comments = []) => {
+    const comment = { body, user: person(who) };
     const claimed = { state: 'open', labels: [submitted, 'type: feature'], assignees: [], ...issue };
-    return (await triage({ event: 'issue_comment', action: 'created', comment, issues: { 'repo#1': claimed } })).replies;
+    return (await triage({ event: 'issue_comment', action: 'created', comment, comments, issues: { 'repo#1': claimed } })).replies;
   };
-  for (const assignees of [[], [{ login: 'newcomer' }]]) {
+  for (const assignees of [[], [{ login: 'stranger' }]]) {
     const [reply] = await replies({ assignees });
-    assert.match(reply, /@newcomer[\s\S]*@maintainer/);
+    assert.match(reply, /@stranger[\s\S]*@maintainer/);
   }
   assert.deepEqual(await replies({ labels: [submitted, 'type: bug'] }), []);
   assert.deepEqual(await replies({ labels: ['type: feature'] }), []);
   assert.deepEqual(await replies({ assignees: [{ login: 'other' }] }), []);
   assert.deepEqual(await replies({ state: 'closed' }), []);
   assert.deepEqual(await replies({}, 'should I /claim this?'), []);
+  for (const maintainer of ['owner', 'dev']) assert.deepEqual(await replies({}, '/claim', maintainer), []);
+  const [first] = await replies({});
+  assert.deepEqual(await replies({}, '/claim', 'stranger', [{ user: person('github-actions[bot]', 'Bot'), body: first }]), []);
 });
 
 test('after a removal only new code puts sensitive change back', async () => {

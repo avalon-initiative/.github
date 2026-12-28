@@ -91,13 +91,18 @@ jobs:
               if (!labels.includes('type: feature') || labels.includes('epic')) return;
               // Someone else's issue: the claim is refused, so there is nothing to add.
               if (issue.assignees.length && !issue.assignees.some((a) => a.login === comment.user.login)) return;
+              // Maintainers accept features themselves, and each person is asked once.
+              if (!(await isContributor(comment.user))) return;
+              const marker = `<!-- unaccepted-claim:${comment.user.login} -->`;
+              const earlier = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: claimed.number, per_page: 100 });
+              if (earlier.some((c) => c.user?.login === 'github-actions[bot]' && c.body?.includes(marker))) return;
               await github.rest.issues.createComment({
                 owner,
                 repo,
                 issue_number: claimed.number,
                 body:
                   `@${comment.user.login} thanks for your interest! This feature request has not been accepted yet, ` +
-                  `so please wait before building it. @${process.env.MAINTAINER} can you take a look?`,
+                  `so please wait before building it. @${process.env.MAINTAINER} can you take a look?\n${marker}`,
               });
               return;
             }
