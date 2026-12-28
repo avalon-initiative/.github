@@ -66,7 +66,8 @@ issues carrying it can be claimed.
 *If it's a longer-running ticket, you don't have to post progress updates,
 but it's nice to leave one now and then — a claimed issue that's been quiet
 for 10 days gets an automatic ping, and is unassigned automatically 4 days
-after that if there's still no activity.*
+after that if there's still no activity, and the issue goes back to Ready. An
+open pull request for the issue stops both.*
 
 A CI check (`claim-check.yml`) enforces this: it reads the issue number(s)
 your PR closes (via a closing keyword like `Closes #123`) and fails if you
