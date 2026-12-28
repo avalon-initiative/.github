@@ -6,6 +6,8 @@ import { pathToFileURL } from 'node:url';
 const ORG = 'avalon-initiative';
 const MAINTAINERS = ['lunarvagabond'];
 const LIMIT = 2000;
+// The run-name thank-contributors.yml gives a run that posts a whole cycle.
+const POSTED = 'Thank contributors: posted';
 // Public repositories only. A family is one line of release tags, named in RANGES by its key.
 export const REPOS = {
   pyn: { pyn: 'v' },
@@ -29,6 +31,12 @@ export function releases(tags, prefix) {
     });
 }
 
+// Every family's releases together, oldest first.
+const releasesOf = (families, tags) =>
+  Object.values(families)
+    .flatMap((prefix) => releases(tags, prefix))
+    .sort((a, b) => a.date - b.date);
+
 /** `family=base..head` pairs, separated by spaces or commas. */
 export function parseRanges(text) {
   const families = Object.values(REPOS).flatMap(Object.keys);
@@ -41,8 +49,14 @@ export function parseRanges(text) {
   return ranges;
 }
 
-/** Without a date, the cycle starts at the PYN release before the newest one. */
-export function cycleStart(since, pynTags) {
+/** When the newest successful run that posted a whole cycle started. */
+export function lastPost(runs) {
+  const dates = runs.filter((r) => r.display_title === POSTED && r.conclusion === 'success').map((r) => r.run_started_at);
+  return dates.length ? new Date(dates.sort().at(-1)) : undefined;
+}
+
+/** Without a date, the cycle starts at the last post, or before any at the previous PYN version. */
+export function cycleStart(since, pynTags, posted) {
   if (since) {
     const date = new Date(since);
     if (!/^\d{4}-\d{2}-\d{2}(T[\d:.]+Z)?$/.test(since) || Number.isNaN(date.getTime())) {
@@ -50,16 +64,19 @@ export function cycleStart(since, pynTags) {
     }
     return date;
   }
-  const previous = releases(pynTags, 'v').at(-2);
+  // Later than the other repositories' releases that trail a PYN release, which the post already covered.
+  if (posted) return posted;
+  // A hotfix shares its version number with the release it repairs.
+  const own = releases(pynTags, 'v');
+  const newest = own.at(-1)?.version.join('.');
+  const previous = own.findLast((t) => t.version.join('.') !== newest);
   if (!previous) throw new Error('No earlier PYN release to start from; give a date.');
   return previous.date;
 }
 
 /** The ranges of one repository that hold a release newer than `since`. No base means all history. */
 export function plan(families, tags, since, overrides) {
-  const every = Object.values(families)
-    .flatMap((prefix) => releases(tags, prefix))
-    .sort((a, b) => a.date - b.date);
+  const every = releasesOf(families, tags);
   return Object.entries(families).flatMap(([family, prefix]) => {
     if (overrides[family]) return [{ family, ...overrides[family] }];
     const own = releases(tags, prefix);
@@ -69,6 +86,26 @@ export function plan(families, tags, since, overrides) {
     const base = own.findLast((t) => t.date <= since) ?? every.findLast((t) => t.date <= since);
     return [{ family, base: base?.name, head: head.name }];
   });
+}
+
+/** The commits to credit for pyn-extensions ranges: those touching a released extension or shared/. */
+export async function extensionCommits(ranges, pulls, tags, since, overrides, commitsOf, filesOf) {
+  const released = releasesOf(REPOS['pyn-extensions'], tags).findLast((t) => t.date <= since)?.date;
+  const commits = new Set();
+  const families = new Map();
+  for (const range of ranges) {
+    const inRange = new Set(await commitsOf(range));
+    for (const pull of pulls.filter((p) => inRange.has(p.commit))) {
+      const files = await filesOf(pull.number);
+      // A shared-only change that an earlier cycle's release carried was thanked then.
+      const again = !overrides[range.family] && released && new Date(pull.mergedAt) <= released;
+      const touches = (dir) => files.some((file) => file.startsWith(`${dir}/`));
+      if (!touches(range.family) && (again || !touches('shared'))) continue;
+      commits.add(pull.commit);
+      families.set(range.family, [...(families.get(range.family) ?? []), pull.commit]);
+    }
+  }
+  return { commits, families };
 }
 
 /** Sorts the authors in a repository's commits into first timers and returning ones. */
@@ -173,7 +210,9 @@ async function api(path, body) {
     headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${process.env.GITHUB_TOKEN}` },
     body: body && JSON.stringify(body),
   });
-  if (!response.ok) throw new Error(`GitHub answered ${response.status} for ${path}`);
+  if (!response.ok) {
+    throw Object.assign(new Error(`GitHub answered ${response.status} for ${path}`), { status: response.status });
+  }
   const data = await response.json();
   if (data.errors) throw new Error(data.errors.map((e) => e.message).join('; '));
   return data;
@@ -239,12 +278,32 @@ async function fetchCommits(name, { base, head }) {
   }
 }
 
+async function fetchFiles(name, number) {
+  const files = [];
+  for (let page = 1; ; page++) {
+    const data = await api(`/repos/${ORG}/${name}/pulls/${number}/files?per_page=100&page=${page}`);
+    files.push(...data.map((f) => f.filename));
+    if (data.length < 100) return files;
+  }
+}
+
+// None before the workflow is on the default branch.
+async function fetchRuns() {
+  const path = `/repos/${ORG}/.github/actions/workflows/thank-contributors.yml/runs?status=success&per_page=100`;
+  try {
+    return (await api(path)).workflow_runs;
+  } catch (error) {
+    if (error.status === 404) return [];
+    throw error;
+  }
+}
+
 async function main() {
   const { SINCE = '', RANGES = '', POST, DISCORD_WEBHOOK, GITHUB_STEP_SUMMARY } = process.env;
   const overrides = parseRanges(RANGES);
   const tags = {};
   for (const name of Object.keys(REPOS)) tags[name] = await fetchTags(name);
-  const since = cycleStart(SINCE.trim(), tags.pyn);
+  const since = cycleStart(SINCE.trim(), tags.pyn, SINCE.trim() ? undefined : lastPost(await fetchRuns()));
 
   const results = [];
   const notes = [`Releases after ${since.toISOString()}:`];
@@ -254,13 +313,26 @@ async function main() {
       notes.push(`- ${repo}: no new release, skipped`);
       continue;
     }
-    const commits = new Set();
-    for (const range of ranges) {
-      notes.push(`- ${range.family}: ${range.base ?? 'the start'}..${range.head}`);
-      for (const sha of await fetchCommits(repo, range)) commits.add(sha);
+    for (const range of ranges) notes.push(`- ${range.family}: ${range.base ?? 'the start'}..${range.head}`);
+    const pulls = await fetchPulls(repo);
+    let commits = new Set();
+    let carried;
+    if (repo === 'pyn-extensions') {
+      ({ commits, families: carried } = await extensionCommits(
+        ranges, pulls, tags[repo], since, overrides,
+        (range) => fetchCommits(repo, range), (number) => fetchFiles(repo, number)
+      ));
+    } else {
+      for (const range of ranges) for (const sha of await fetchCommits(repo, range)) commits.add(sha);
     }
-    const names = ranges.map((r) => `${r.family} ${r.head.replace(/^(\w+-)?v(?=\d)/, 'v')}`);
-    results.push({ repo, releases: names, people: classify(await fetchPulls(repo), commits) });
+    const people = classify(pulls, commits);
+    // Only an extension with someone to thank is named.
+    const thanked = new Set(people.flatMap((person) => person.pulls.map((pull) => pull.number)));
+    const credited = (family) => pulls.some((p) => thanked.has(p.number) && carried.get(family)?.includes(p.commit));
+    const names = ranges
+      .filter((r) => !carried || credited(r.family))
+      .map((r) => `${r.family} ${r.head.replace(/^(\w+-)?v(?=\d)/, 'v')}`);
+    results.push({ repo, releases: names, people });
   }
 
   const parts = split(compose(results));
