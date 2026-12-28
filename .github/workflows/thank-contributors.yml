@@ -1,0 +1,38 @@
+# Run by hand after a release cycle: thanks the authors of the merged pull requests on Discord (docs/thank-contributors.md).
+name: Thank contributors
+
+on:
+  workflow_dispatch:
+    inputs:
+      since:
+        description: Releases after this date (YYYY-MM-DD). Empty starts at the PYN release before the newest.
+        type: string
+      ranges:
+        description: Ranges to use instead, e.g. "pyn=v0.4.6..v0.4.7 godot=godot-v0.1.0..main".
+        type: string
+      post:
+        description: Post to Discord. Off is a dry run.
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  thank:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: node scripts/test-thank-contributors.mjs
+      - name: Write the message and, when asked, post it
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SINCE: ${{ inputs.since }}
+          RANGES: ${{ inputs.ranges }}
+          POST: ${{ inputs.post }}
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
+        run: node scripts/thank-contributors.mjs
