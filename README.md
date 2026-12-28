@@ -27,6 +27,8 @@ below apply to all of them.
   - `dependabot-security-title.yml` — retitles security-driven Dependabot PRs.
   - `stale.yml` — marks inactive issues/PRs `stale` and closes them after a
     grace period, exempting `status: blocked` and `decision`.
+- `.github/workflows/thank-contributors.yml` — run by hand after a release cycle to thank contributors on Discord
+  ([docs/thank-contributors.md](docs/thank-contributors.md)).
 - `examples/caller-workflows/` — copy-paste starting points for wiring the
   reusable workflows above into an individual repo's `.github/workflows/`.
 - `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `SUPPORT.md`,
