@@ -72,6 +72,10 @@ your PR closes (via a closing keyword like `Closes #123`) and fails if you
 aren't assigned to every one of them. `[noissue]`/`[hotfix]`/`[RELEASE]` titles skip this
 check, but only for PR authors with write access to the repo.
 
+An issue opened by someone without write access is labelled `outside report`, as is a pull request closing it, and a
+pull request touching security-relevant files is labelled `sensitive change`. Neither blocks anything; they ask the
+reviewer to look closer.
+
 ## Commits And Pull Requests
 
 Open an issue first when the work is non-trivial. The issue carries context —
