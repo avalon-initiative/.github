@@ -1,6 +1,6 @@
-name: Outside Triage (reusable)
+name: Contribution Triage (reusable)
 
-# Runs with a write token on outside input: never check out or run pull request code here.
+# Runs with a write token on untrusted input: never check out or run pull request code here.
 on:
   workflow_call:
     inputs:
@@ -8,26 +8,34 @@ on:
         description: Path patterns, one per line (`*` stays in a folder, `**` crosses folders)
         type: string
         required: true
+      maintainer:
+        description: Login mentioned when an unaccepted feature request is claimed
+        type: string
+        default: LunarVagabond
 
 permissions: {}
 
 jobs:
   triage:
+    if: >
+      github.event_name != 'issue_comment' ||
+      (github.event.issue.pull_request == null && contains(github.event.comment.body, '/claim'))
     runs-on: ubuntu-latest
     permissions:
       issues: write
       pull-requests: write
     steps:
-      - name: Label outside reports and sensitive changes
+      - name: Label community contributions and sensitive changes
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         env:
           SENSITIVE_PATHS: ${{ inputs.sensitive-paths }}
+          MAINTAINER: ${{ inputs.maintainer }}
         with:
           script: |
-            const OUTSIDE = {
-              name: 'outside report',
+            const SUBMITTED = {
+              name: 'contributor-submitted',
               color: 'd93f0b',
-              description: 'Reported by someone without write access: confirm it is real and wanted',
+              description: 'Submitted by a community contributor: a maintainer will confirm it',
             };
             const SENSITIVE = {
               name: 'sensitive change',
@@ -39,7 +47,7 @@ jobs:
             const has = (item, label) => item.labels.some((l) => l.name === label.name);
             const gone = (error) => error.status === 404 || error.status === 410;
 
-            async function isOutside(user) {
+            async function isContributor(user) {
               if (!user || user.type === 'Bot') return false;
               try {
                 const { data } = await github.rest.repos.getCollaboratorPermissionLevel({ owner, repo, username: user.login });
@@ -67,9 +75,30 @@ jobs:
 
             if (context.eventName === 'issues') {
               const issue = context.payload.issue;
-              if ((await isOutside(issue.user)) && !(await wasRemoved(issue.number, OUTSIDE))) {
-                await add(issue.number, OUTSIDE);
+              if ((await isContributor(issue.user)) && !(await wasRemoved(issue.number, SUBMITTED))) {
+                await add(issue.number, SUBMITTED);
               }
+              return;
+            }
+
+            // The claim workflow still assigns; this only asks a feature claimer to wait.
+            if (context.eventName === 'issue_comment') {
+              const { comment, issue: claimed } = context.payload;
+              if (comment.user.type === 'Bot' || comment.body.trim() !== '/claim') return;
+              const { data: issue } = await github.rest.issues.get({ owner, repo, issue_number: claimed.number });
+              const labels = issue.labels.map((l) => l.name);
+              if (issue.state !== 'open' || !has(issue, SUBMITTED)) return;
+              if (!labels.includes('type: feature') || labels.includes('epic')) return;
+              // Someone else's issue: the claim is refused, so there is nothing to add.
+              if (issue.assignees.length && !issue.assignees.some((a) => a.login === comment.user.login)) return;
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: claimed.number,
+                body:
+                  `@${comment.user.login} thanks for your interest! This feature request has not been accepted yet, ` +
+                  `so please wait before building it. @${process.env.MAINTAINER} can you take a look?`,
+              });
               return;
             }
 
@@ -103,12 +132,12 @@ jobs:
             // A new push or base is unreviewed code, so it labels again even after a removal.
             const action = context.payload.action;
             const newCode = ['opened', 'reopened', 'synchronize'].includes(action) || Boolean(context.payload.changes?.base);
-            if (newCode && (await touchesSensitive())) {
+            if (newCode && (await isContributor(pr.user)) && (await touchesSensitive())) {
               await add(pr.number, SENSITIVE);
             }
 
             const { data: current } = await github.rest.issues.get({ owner, repo, issue_number: pr.number });
-            if (has(current, OUTSIDE) || (await wasRemoved(pr.number, OUTSIDE))) return;
+            if (has(current, SUBMITTED) || (await wasRemoved(pr.number, SUBMITTED))) return;
 
             async function closingIssues() {
               const found = new Map();
@@ -145,14 +174,14 @@ jobs:
                 throw error;
               }
               if (issue.pull_request) continue;
-              let outside = has(issue, OUTSIDE);
+              let submitted = has(issue, SUBMITTED);
               // Covers an issue the label run missed; write access is judged in this repository.
-              if (!outside && ref.name.toLowerCase() === repo.toLowerCase()) {
-                outside = (await isOutside(issue.user)) && !(await wasRemoved(issue.number, OUTSIDE));
-                if (outside) await add(issue.number, OUTSIDE);
+              if (!submitted && ref.name.toLowerCase() === repo.toLowerCase()) {
+                submitted = (await isContributor(issue.user)) && !(await wasRemoved(issue.number, SUBMITTED));
+                if (submitted) await add(issue.number, SUBMITTED);
               }
-              if (outside) {
-                await add(pr.number, OUTSIDE);
+              if (submitted) {
+                await add(pr.number, SUBMITTED);
                 return;
               }
             }

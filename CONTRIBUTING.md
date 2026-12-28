@@ -72,9 +72,10 @@ your PR closes (via a closing keyword like `Closes #123`) and fails if you
 aren't assigned to every one of them. `[noissue]`/`[hotfix]`/`[RELEASE]` titles skip this
 check, but only for PR authors with write access to the repo.
 
-An issue opened by someone without write access is labelled `outside report`, as is a pull request closing it, and a
-pull request touching security-relevant files is labelled `sensitive change`. Neither blocks anything; they ask the
-reviewer to look closer.
+An issue opened by a community contributor is labelled `contributor-submitted`, as is a pull request closing it, and
+a contributor's pull request touching security-relevant files is labelled `sensitive change`. Neither blocks anything;
+they ask the reviewer to look closer. You can claim a feature request before a maintainer has confirmed it, but please
+wait for that before building it.
 
 ## Commits And Pull Requests
 
