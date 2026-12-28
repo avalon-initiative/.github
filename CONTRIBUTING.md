@@ -26,7 +26,7 @@ generally: surfacing it is always welcome.
 
 1. Pick an issue. For PYN, the [contributor board](https://github.com/orgs/avalon-initiative/projects/4) lists open work and
    [good first issues](https://github.com/orgs/avalon-initiative/projects/4/views/1).
-2. Comment `/claim` on it.
+2. Comment `/claim` on it. In PYN, only issues in the board's Ready column (`status: ready`) can be claimed.
 3. For anything larger than a bug fix or a small, clearly described ticket, comment with your approach and wait for a reply
    before writing code, so you don't build something that won't be merged.
 4. Fork the repository, make a branch named `<issue#>-short-description` off `main`, and commit your work there.
@@ -60,7 +60,8 @@ Before starting work, comment `/claim` on the issue — a bot assigns it to
 you automatically, which is what actually reserves it. If an issue is
 already assigned, treat it as taken; comment to ask if it looks stalled
 instead of opening a competing PR. Epics don't work this way — find the
-specific sub-issue you want and `/claim` that instead.
+specific sub-issue you want and `/claim` that instead. In repositories that have a `status: ready` label, only
+issues carrying it can be claimed.
 
 *If it's a longer-running ticket, you don't have to post progress updates,
 but it's nice to leave one now and then — a claimed issue that's been quiet
