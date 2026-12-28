@@ -14,10 +14,15 @@ const [sweep, board] = yaml
 const context = { repo: { owner: 'org', repo: 'repo' } };
 const ago = (days) => new Date(Date.now() - days * 86400000).toISOString();
 const ping = (days) => ({ user: { type: 'Bot' }, body: '<!-- stale-claim-check:ping -->', created_at: ago(days) });
-const pr = (login, { state = 'OPEN', closes = false, closedAt = null } = {}) => ({
-  willCloseTarget: closes,
-  source: { state, closedAt, author: { login } },
+const pull = (login, { state = 'OPEN', draft = false, updated = 0, closedAt = null, owner = 'org' } = {}) => ({
+  state,
+  isDraft: draft,
+  updatedAt: ago(updated),
+  closedAt,
+  author: { login },
+  repository: { owner: { login: owner } },
 });
+const pr = (login, { closes = false, ...rest } = {}) => ({ willCloseTarget: closes, source: pull(login, rest) });
 
 async function run({
   assignees = ['dev'],
@@ -74,8 +79,8 @@ test('a quiet claim is pinged, then unassigned and freed', async () => {
 test('an open pull request keeps the claim', async () => {
   for (const waiting of [
     { refs: [pr('dev')] },
-    { refs: [pr('other', { closes: true })] },
-    { closing: [{ state: 'OPEN' }] },
+    { refs: [pr('dev', { closes: true })] },
+    { closing: [pull('dev')] },
   ]) {
     const result = await run({ quiet: 30, comments: [ping(20)], ...waiting });
     assert.deepEqual([result.comments, result.unassigned, result.moves], [[], [], claimed]);
@@ -88,6 +93,28 @@ test("another person's mention or a closed pull request does not keep it", async
   }
   const recent = await run({ quiet: 30, refs: [pr('dev', { state: 'CLOSED', closedAt: ago(1) })] });
   assert.deepEqual(recent.comments, []);
+});
+
+test('a foreign, draft or stale pull request does not keep the claim', async () => {
+  for (const [options, moves] of [
+    [{ owner: 'elsewhere' }, [[1, 'In Progress', 'Ready']]],
+    [{ draft: true }, []],
+    [{ updated: 31 }, []],
+  ]) {
+    for (const held of [{ refs: [pr('dev', { closes: true, ...options })] }, { closing: [pull('dev', options)] }]) {
+      const result = await run({ quiet: 30, comments: [ping(20)], ...held });
+      assert.deepEqual([result.unassigned, result.moves], [['dev'], moves]);
+    }
+  }
+});
+
+test("a stranger's closing pull request keeps the card but not the claim", async () => {
+  for (const held of [{ refs: [pr('other', { closes: true })] }, { closing: [pull('other')] }]) {
+    const pinged = await run({ quiet: 11, ...held });
+    assert.equal(pinged.comments.length, 1);
+    const freed = await run({ quiet: 30, comments: [ping(20)], ...held });
+    assert.deepEqual([freed.unassigned, freed.moves], [['dev'], []]);
+  }
 });
 
 test('an unassigned issue leaves In Progress unless a pull request closes it', async () => {

@@ -25,6 +25,7 @@ jobs:
           script: |
             const PING_DAYS = 10;
             const UNASSIGN_GRACE_DAYS = 4;
+            const PR_FRESH_DAYS = 30;
             const PING_MARKER = '<!-- stale-claim-check:ping -->';
             const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -43,18 +44,23 @@ jobs:
                         updatedAt
                         assignees(first: 10) { nodes { login } }
                         labels(first: 50) { nodes { name } }
-                        closedByPullRequestsReferences(first: 20, includeClosedPrs: false) { nodes { state } }
+                        closedByPullRequestsReferences(first: 20, includeClosedPrs: false) { nodes { ...claimPr } }
                         timelineItems(itemTypes: [CROSS_REFERENCED_EVENT], last: 100) {
                           nodes {
                             ... on CrossReferencedEvent {
                               willCloseTarget
-                              source { ... on PullRequest { state closedAt author { login } } }
+                              source { ... on PullRequest { ...claimPr } }
                             }
                           }
                         }
                       }
                     }
                   }
+                }
+                fragment claimPr on PullRequest {
+                  state isDraft updatedAt closedAt
+                  author { login }
+                  repository { owner { login } }
                 }`,
                 { owner, repo, after }
               );
@@ -71,12 +77,21 @@ jobs:
               if (labels.includes('epic')) continue;
 
               const assignees = issue.assignees.nodes.map((a) => a.login);
-              const references = issue.timelineItems.nodes.filter((e) => e.source?.state);
-              const byAssignee = references.filter((e) => assignees.includes(e.source.author?.login));
-              const closing =
-                issue.closedByPullRequestsReferences.nodes.some((p) => p.state === 'OPEN') ||
-                references.some((e) => e.willCloseTarget && e.source.state === 'OPEN');
-              const inReview = closing || byAssignee.some((e) => e.source.state === 'OPEN');
+              // Pull requests outside the organization are ignored.
+              const ours = (pr) => pr?.repository?.owner.login === owner;
+              const references = issue.timelineItems.nodes.filter((e) => ours(e.source));
+              const closers = issue.closedByPullRequestsReferences.nodes.filter(ours);
+              const byAssignee = (pr) => assignees.includes(pr.author?.login);
+              // Any open closing pull request keeps the card; only an assignee's live one keeps the claim.
+              const closing = [...closers, ...references.filter((e) => e.willCloseTarget).map((e) => e.source)]
+                .some((pr) => pr.state === 'OPEN');
+              const inReview = [...closers, ...references.map((e) => e.source)].some(
+                (pr) =>
+                  pr.state === 'OPEN' &&
+                  !pr.isDraft &&
+                  byAssignee(pr) &&
+                  Date.now() - Date.parse(pr.updatedAt) <= PR_FRESH_DAYS * DAY_MS
+              );
 
               const claim = () => moves.push([issue.number, 'Ready', 'In Progress']);
               const free = () => {
@@ -96,7 +111,7 @@ jobs:
               // A pull request closed without merging restarts the quiet period.
               const lastActivity = Math.max(
                 Date.parse(issue.updatedAt),
-                ...byAssignee.map((e) => Date.parse(e.source.closedAt) || 0)
+                ...references.filter((e) => byAssignee(e.source)).map((e) => Date.parse(e.source.closedAt) || 0)
               );
 
               const comments = await github.paginate(github.rest.issues.listComments, {

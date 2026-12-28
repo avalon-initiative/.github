@@ -16,8 +16,8 @@ below apply to all of them.
   - `claim-issue.yml` — comment `/claim` on an unassigned issue to self-assign it (where the repo has a
     `status: ready` label, only issues carrying it).
   - `claim-check.yml` — PR check: the author must be assigned every issue the PR closes.
-  - `stale-claim-check.yml` — pings quiet claims and unassigns them after a grace period (not while a pull request
-    is open for the issue), and moves the project cards to In Progress, Ready or Backlog to match (needs `PROJECT_TOKEN`).
+  - `stale-claim-check.yml` — pings quiet claims and unassigns them after a grace period (not while the assignee
+    has a non-draft pull request for the issue, updated in the last 30 days), and moves the project cards to In Progress, Ready or Backlog to match (needs `PROJECT_TOKEN`).
   - `pr-format-lint.yml` — PR title/commit format check.
   - `welcome.yml` — first-issue / first-PR greeting.
   - `add-to-project.yml` — adds newly opened issues to the organization roadmap
