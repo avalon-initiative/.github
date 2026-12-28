@@ -22,7 +22,7 @@ Report it privately, in either of these ways:
 
 - On GitHub, open the affected repository's **Security** tab and choose
   **Report a vulnerability**, where that button is offered.
-- Email **cconlon@dcorps.dev**. Use this if there is no button, or if you are
+- Email **security@pynlab.cloud**. Use this if there is no button, or if you are
   unsure which repository is affected.
 
 Include:
@@ -31,7 +31,11 @@ Include:
 - Steps to reproduce (proof-of-concept code or commands are helpful).
 - The version or commit and the deployment configuration you tested against.
 
-We'll acknowledge your report as soon as we can and follow up with next steps.
+## Response Times
+
+We aim to acknowledge a report within 5 business days, and to tell you what we
+found and what happens next within 14 days. There is a single maintainer, so at
+times a reply may take up to 14 days and reproducing the problem up to 28 days.
 
 ## Disclosure
 
@@ -39,6 +43,16 @@ We agree the timing with you. Please keep the details private until a fixed
 release is out and the agreed date has passed. We then publish a security
 advisory on the affected repository, the release notes name the fix, and you are
 credited unless you'd rather not be.
+
+## Safe Harbour
+
+We will not take or support legal action against you for security research done
+in good faith under this policy. Test against a server you run yourself or one
+you have written permission to test, use only your own accounts and data, do not
+disrupt a service, read, change or keep no more of other people's data than is
+needed to show the problem, and give us a chance to fix it before you publish.
+Research that breaks these rules, or is used to harm, extort or profit at others'
+expense, is not covered. This cannot bind third parties or cover their systems.
 
 ## Scope
 
