@@ -33,7 +33,7 @@ jobs:
         with:
           script: |
             const SUBMITTED = {
-              name: 'contributor-submitted',
+              name: 'contribution',
               color: 'd93f0b',
               description: 'Submitted by a community contributor: a maintainer will confirm it',
             };
