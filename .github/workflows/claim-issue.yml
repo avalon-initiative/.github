@@ -68,6 +68,32 @@ jobs:
               return;
             }
 
+            // Repositories without the label take claims on any open issue.
+            const READY = 'status: ready';
+            const isReady = issue.labels.some(
+              (label) => (typeof label === 'string' ? label : label.name) === READY
+            );
+            if (!isReady) {
+              let usesReady = true;
+              try {
+                await github.rest.issues.getLabel({ owner, repo, name: READY });
+              } catch (error) {
+                if (error.status !== 404) throw error;
+                usesReady = false;
+              }
+              if (usesReady) {
+                await github.rest.issues.createComment({
+                  owner,
+                  repo,
+                  issue_number,
+                  body:
+                    `@${commenter} thanks for offering! This issue isn't ready to be picked up yet. ` +
+                    `The [Ready column](https://github.com/orgs/avalon-initiative/projects/4) lists the ones that are.`,
+                });
+                return;
+              }
+            }
+
             await github.rest.issues.addAssignees({
               owner,
               repo,

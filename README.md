@@ -13,7 +13,8 @@ below apply to all of them.
   General → Repository labels, not by a file in this repo.
 - `.github/workflows/*.yml` — reusable (`workflow_call`) workflows that other
   repos call into rather than reimplementing:
-  - `claim-issue.yml` — comment `/claim` on an unassigned issue to self-assign it.
+  - `claim-issue.yml` — comment `/claim` on an unassigned issue to self-assign it (where the repo has a
+    `status: ready` label, only issues carrying it).
   - `claim-check.yml` — PR check: the author must be assigned every issue the PR closes.
   - `stale-claim-check.yml` — pings quiet claims and unassigns them after a grace period.
   - `pr-format-lint.yml` — PR title/commit format check.
