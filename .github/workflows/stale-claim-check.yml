@@ -1,7 +1,15 @@
 name: Stale Claim Check (reusable)
 
+# Without PROJECT_TOKEN (organization project write) claims are still swept, but no project card moves.
 on:
   workflow_call:
+    inputs:
+      project-number:
+        type: number
+        default: 4
+    secrets:
+      PROJECT_TOKEN:
+        required: false
 
 permissions:
   issues: write
@@ -11,30 +19,100 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Ping quiet claims, unassign after the grace period
-        uses: actions/github-script@v9
+        id: sweep
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
           script: |
             const PING_DAYS = 10;
             const UNASSIGN_GRACE_DAYS = 4;
+            const PR_FRESH_DAYS = 30;
             const PING_MARKER = '<!-- stale-claim-check:ping -->';
             const DAY_MS = 24 * 60 * 60 * 1000;
 
             const { owner, repo } = context.repo;
 
-            const issues = await github.paginate(github.rest.issues.listForRepo, {
-              owner,
-              repo,
-              state: 'open',
-              assignee: '*',
-              per_page: 100,
-            });
+            const issues = [];
+            let after = null;
+            do {
+              const { repository } = await github.graphql(
+                `query($owner: String!, $repo: String!, $after: String) {
+                  repository(owner: $owner, name: $repo) {
+                    issues(states: OPEN, first: 100, after: $after) {
+                      pageInfo { hasNextPage endCursor }
+                      nodes {
+                        number
+                        updatedAt
+                        assignees(first: 10) { nodes { login } }
+                        labels(first: 50) { nodes { name } }
+                        closedByPullRequestsReferences(first: 20, includeClosedPrs: false) { nodes { ...claimPr } }
+                        timelineItems(itemTypes: [CROSS_REFERENCED_EVENT], last: 100) {
+                          nodes {
+                            ... on CrossReferencedEvent {
+                              willCloseTarget
+                              source { ... on PullRequest { ...claimPr } }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+                fragment claimPr on PullRequest {
+                  state isDraft updatedAt closedAt
+                  author { login }
+                  repository { owner { login } }
+                }`,
+                { owner, repo, after }
+              );
+              issues.push(...repository.issues.nodes);
+              const { hasNextPage, endCursor } = repository.issues.pageInfo;
+              after = hasNextPage ? endCursor : null;
+            } while (after);
+
+            // [issue, card column it is in, column it belongs in]
+            const moves = [];
 
             for (const issue of issues) {
-              if (issue.pull_request) continue;
-              if (issue.assignees.length === 0) continue;
-              if (issue.labels.some((l) => (typeof l === 'string' ? l : l.name) === 'epic')) continue;
+              const labels = issue.labels.nodes.map((l) => l.name);
+              if (labels.includes('epic')) continue;
 
-              const lastActivity = new Date(issue.updated_at).getTime();
+              const assignees = issue.assignees.nodes.map((a) => a.login);
+              // Pull requests outside the organization are ignored.
+              const ours = (pr) => pr?.repository?.owner.login === owner;
+              const references = issue.timelineItems.nodes.filter((e) => ours(e.source));
+              const closers = issue.closedByPullRequestsReferences.nodes.filter(ours);
+              const byAssignee = (pr) => assignees.includes(pr.author?.login);
+              // Any open closing pull request keeps the card; only an assignee's live one keeps the claim.
+              const closing = [...closers, ...references.filter((e) => e.willCloseTarget).map((e) => e.source)]
+                .some((pr) => pr.state === 'OPEN');
+              const inReview = [...closers, ...references.map((e) => e.source)].some(
+                (pr) =>
+                  pr.state === 'OPEN' &&
+                  !pr.isDraft &&
+                  byAssignee(pr) &&
+                  Date.now() - Date.parse(pr.updatedAt) <= PR_FRESH_DAYS * DAY_MS
+              );
+
+              const claim = () => moves.push([issue.number, 'Ready', 'In Progress']);
+              const free = () => {
+                const column = labels.includes('status: ready') ? 'Ready' : 'Backlog';
+                if (!closing) moves.push([issue.number, 'In Progress', column]);
+              };
+
+              if (assignees.length === 0) {
+                free();
+                continue;
+              }
+              if (inReview) {
+                claim();
+                continue;
+              }
+
+              // A pull request closed without merging restarts the quiet period.
+              const lastActivity = Math.max(
+                Date.parse(issue.updatedAt),
+                ...references.filter((e) => byAssignee(e.source)).map((e) => Date.parse(e.source.closedAt) || 0)
+              );
 
               const comments = await github.paginate(github.rest.issues.listComments, {
                 owner,
@@ -50,7 +128,7 @@ jobs:
                 : null;
 
               const now = Date.now();
-              const assigneeList = issue.assignees.map((a) => `@${a.login}`).join(', ');
+              const assigneeList = assignees.map((login) => `@${login}`).join(', ');
 
               if (lastPing === null || lastActivity > lastPing) {
                 // Never pinged, or activity happened since the last ping —
@@ -73,7 +151,7 @@ jobs:
                     owner,
                     repo,
                     issue_number: issue.number,
-                    assignees: issue.assignees.map((a) => a.login),
+                    assignees,
                   });
                   await github.rest.issues.createComment({
                     owner,
@@ -81,6 +159,80 @@ jobs:
                     issue_number: issue.number,
                     body: `Unassigning ${assigneeList} after ${PING_DAYS + UNASSIGN_GRACE_DAYS} days of no activity. Comment \`/claim\` if you're still interested and want it back.`,
                   });
+                  free();
+                  continue;
                 }
               }
+              claim();
             }
+
+            core.setOutput('moves', JSON.stringify(moves));
+
+      - name: Check that the project token is configured
+        id: gate
+        env:
+          HAS_TOKEN: ${{ secrets.PROJECT_TOKEN != '' }}
+        run: |
+          echo "enabled=${HAS_TOKEN}" >> "${GITHUB_OUTPUT}"
+          if [ "${HAS_TOKEN}" != "true" ]; then
+            echo "::notice::PROJECT_TOKEN is not configured; skipping the project board"
+          fi
+
+      # The project token is used for project calls only.
+      - name: Move project cards to match claims
+        if: steps.gate.outputs.enabled == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          MOVES: ${{ steps.sweep.outputs.moves }}
+          PROJECT_NUMBER: ${{ inputs.project-number }}
+        with:
+          github-token: ${{ secrets.PROJECT_TOKEN }}
+          script: |
+            const moves = new Map(JSON.parse(process.env.MOVES).map(([number, from, to]) => [number, { from, to }]));
+            if (moves.size === 0) return;
+
+            const { owner, repo } = context.repo;
+            const number = Number(process.env.PROJECT_NUMBER);
+            let after = null;
+            do {
+              const { organization } = await github.graphql(
+                `query($owner: String!, $number: Int!, $after: String) {
+                  organization(login: $owner) {
+                    projectV2(number: $number) {
+                      id
+                      field(name: "Status") { ... on ProjectV2SingleSelectField { id options { id name } } }
+                      items(first: 100, after: $after) {
+                        pageInfo { hasNextPage endCursor }
+                        nodes {
+                          id
+                          isArchived
+                          status: fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
+                          content { ... on Issue { number repository { nameWithOwner } } }
+                        }
+                      }
+                    }
+                  }
+                }`,
+                { owner, number, after }
+              );
+              const project = organization.projectV2;
+              for (const item of project.items.nodes) {
+                if (item.isArchived || item.content?.repository?.nameWithOwner !== `${owner}/${repo}`) continue;
+                const move = moves.get(item.content.number);
+                if (!move || item.status?.name !== move.from) continue;
+
+                const option = project.field.options.find((o) => o.name === move.to);
+                if (!option) throw new Error(`Project ${number} has no status ${move.to}`);
+                await github.graphql(
+                  `mutation($project: ID!, $item: ID!, $field: ID!, $option: String!) {
+                    updateProjectV2ItemFieldValue(input: {
+                      projectId: $project, itemId: $item, fieldId: $field, value: { singleSelectOptionId: $option }
+                    }) { projectV2Item { id } }
+                  }`,
+                  { project: project.id, item: item.id, field: project.field.id, option: option.id }
+                );
+                core.info(`#${item.content.number}: ${move.from} -> ${move.to}`);
+              }
+              const { hasNextPage, endCursor } = project.items.pageInfo;
+              after = hasNextPage ? endCursor : null;
+            } while (after);
