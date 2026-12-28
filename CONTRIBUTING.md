@@ -32,6 +32,7 @@ generally: surfacing it is always welcome.
 4. Fork the repository, make a branch named `<issue#>-short-description` off `main`, and commit your work there.
 5. Open a pull request against `main`, titled `[#<issue>] - <short description>`, with `Closes #<issue>` in the description.
    Checks on a first pull request start once a maintainer approves the run.
+   We aim to give a first review within three days.
 
 Release notes name the outside authors of the changes in a release.
 
